@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后台管理 - 照片查看</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #f5f5f5;
+            padding: 10px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        .refresh-btn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 10px 30px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: transform 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .refresh-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .photos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .photo-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+        }
+        
+        .photo-card:active {
+            transform: scale(0.98);
+        }
+        
+        .photo-card img {
+            width: 100%;
+            height: 280px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        
+        .photo-info {
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .score-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            padding: 8px 25px;
+            border-radius: 50px;
+            margin-bottom: 10px;
+        }
+        
+        .timestamp {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 5px;
+        }
+        
+        .download-btn, .delete-btn {
+            flex: 1;
+            border: none;
+            padding: 8px 15px;
+            font-size: 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            color: white;
+        }
+        
+        .download-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .delete-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .download-btn:hover, .delete-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .download-btn:active, .delete-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 18px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            font-size: 18px;
+            color: #667eea;
+        }
+        
+        /* 手机端适配 */
+        @media (max-width: 768px) {
+            body {
+                padding: 5px;
+            }
+            
+            .header {
+                padding: 15px;
+                border-radius: 10px;
+                margin-bottom: 15px;
+            }
+            
+            h1 {
+                font-size: 20px;
+            }
+            
+            .header p {
+                font-size: 14px;
+            }
+            
+            .refresh-btn {
+                padding: 8px 20px;
+                font-size: 14px;
+            }
+            
+            .photos-grid {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+                gap: 10px;
+            }
+            
+            .photo-card {
+                border-radius: 10px;
+            }
+            
+            .photo-card img {
+                height: 180px;
+            }
+            
+            .photo-info {
+                padding: 10px;
+            }
+            
+            .score-badge {
+                font-size: 24px;
+                padding: 5px 15px;
+            }
+            
+            .timestamp {
+                font-size: 11px;
+            }
+            
+            .download-btn, .delete-btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+            
+            .btn-group {
+                gap: 5px;
+            }
+        }
+        
+        /* 超小屏幕 */
+        @media (max-width: 480px) {
+            .photos-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📸 后台管理系统</h1>
+        <p>查看所有已拍摄的照片和评分</p>
+        <button class="refresh-btn" onclick="loadPhotos()">🔄 刷新</button>
+    </div>
+    
+    <div id="photosContainer" class="loading">加载中...</div>
+
+    <script>
+        // 自动检测API地址
+        const API_BASE = window.location.origin;
+        
+        async function loadPhotos() {
+            const container = document.getElementById('photosContainer');
+            container.innerHTML = '<div class="loading">加载中...</div>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/photos`);
+                const data = await response.json();
+                
+                if (data.success && data.photos.length > 0) {
+                    container.innerHTML = '<div class="photos-grid"></div>';
+                    const grid = container.querySelector('.photos-grid');
+                    
+                    data.photos.forEach(photo => {
+                        const card = document.createElement('div');
+                        card.className = 'photo-card';
+                        
+                        // 从文件名提取时间戳
+                        const parts = photo.filename.split('_');
+                        const date = parts[1];
+                        const time = parts[2];
+                        const formattedDate = `${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6,8)}`;
+                        const formattedTime = `${time.slice(0,2)}:${time.slice(2,4)}:${time.slice(4,6)}`;
+                        
+                        card.innerHTML = `
+                            <img src="${API_BASE}${photo.path}" alt="照片" onclick="window.open('${API_BASE}${photo.path}', '_blank')">
+                            <div class="photo-info">
+                                <div class="score-badge">${photo.score} 分</div>
+                                <div class="timestamp">${formattedDate} ${formattedTime}</div>
+                                <div class="btn-group">
+                                    <button class="download-btn" onclick="downloadPhoto('${API_BASE}${photo.path}', '${photo.filename}')">📥 下载</button>
+                                    <button class="delete-btn" onclick="deletePhoto('${photo.filename}')">🗑️ 删除</button>
+                                </div>
+                            </div>
+                        `;
+                        
+                        grid.appendChild(card);
+                    });
+                } else {
+                    container.innerHTML = '<div class="empty-state">暂无照片数据</div>';
+                }
+            } catch (err) {
+                container.innerHTML = '<div class="empty-state">加载失败，请检查服务器连接</div>';
+                console.error('加载错误:', err);
+            }
+        }
+        
+        // 下载照片函数
+        async function downloadPhoto(url, filename) {
+            try {
+                const response = await fetch(url);
+                const blob = await response.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(blobUrl);
+            } catch (err) {
+                alert('下载失败，请重试');
+                console.error('下载错误:', err);
+            }
+        }
+        
+        // 删除照片函数
+        async function deletePhoto(filename) {
+            if (!confirm('确定要删除这张照片吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/delete/${filename}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    alert('删除成功！');
+                    loadPhotos(); // 重新加载照片列表
+                } else {
+                    alert('删除失败：' + data.error);
+                }
+            } catch (err) {
+                alert('删除失败，请重试');
+                console.error('删除错误:', err);
+            }
+        }
+        
+        // 页面加载时自动加载照片
+        loadPhotos();
+        
+        // 每30秒自动刷新
+        setInterval(loadPhotos, 30000);
+    </script>
+</body>
+</html>
